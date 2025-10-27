@@ -19,70 +19,26 @@
  */
 
 
-#include "application/desktop/Protocol.h"
-#include "async/SharedMemory.h"
-#include "lib/interface.h"
-#include "base/System.h"
+#include "async/Thread.h"
+#include "kepler/WindowManagerPipe.h"
+#include "kepler/Protocol.h"
+#include "kepler/Window.h"
 #include "graphic/Colors.h"
-#include "graphic/LinearFrameBuffer.h"
-#include "io/stream/FileInputStream.h"
-#include "io/stream/FileOutputStream.h"
-#include "io/file/File.h"
+#include "time/Timestamp.h"
 
-int32_t main() {
-    Util::Async::Thread::sleep(Util::Time::Timestamp::ofSeconds(1));
-
-    auto desktopFile = Util::Io::File("/system/desktop");
-    if (!desktopFile.exists()) {
-        Util::System::error << "Window manager not available!"
-            << Util::Io::PrintStream::ln << Util::Io::PrintStream::flush;
-
-        return -1;
-    }
-
-    auto desktopFileStream = Util::Io::FileInputStream(desktopFile);
-    auto line = desktopFileStream.readLine();
-    auto windowManagerId = Util::String::parseNumber<size_t>(line.content);
-    auto processId = Util::Async::Process::getCurrentProcess().getId();
-
-    createPipe("window-manager");
-    auto *windowManagerInputPipe = new Util::Io::FileInputStream(Util::String::format("/process/%u/pipes/window-manager", processId));
-    Util::Io::FileOutputStream *windowManagerOutputPipe = nullptr;
-
-    auto windowManagerPipeDirectory = Util::Io::File(Util::String::format("/process/%u/pipes", windowManagerId));
-    while (true) {
-        size_t maxId = 0;
-        for (const auto &child : windowManagerPipeDirectory.getChildren()) {
-            const auto currentId = Util::String::parseNumber<size_t>(child.getName());
-            if (currentId > maxId) {
-                maxId = currentId;
-            }
-        }
-
-        windowManagerOutputPipe = new Util::Io::FileOutputStream(Util::String::format("/process/%u/pipes/%u", windowManagerId, maxId));
-
-        auto request = CreateWindowRequest{320, 240, processId, "window-manager"};
-        if (request.writeToStream(*windowManagerOutputPipe)) {
-            break;
-        }
-    }
-
-    auto response = CreateWindowResponse::readFromStream(*windowManagerInputPipe);
-    auto sharedMemory = Util::Async::SharedMemory(windowManagerId, Util::String::format("%u", response.sharedBufferId), response.sharedBufferPageCount);
-    sharedMemory.map();
-
-    auto *windowBuffer = reinterpret_cast<void*>(sharedMemory.getAddress().get());
-    auto colorDepth = response.colorDepth == 15 ? 16 : response.colorDepth;
-    auto lfb = Util::Graphic::LinearFrameBuffer(windowBuffer, response.resX, response.resY, response.colorDepth, response.resX * (colorDepth / 8));
+int32_t main([[maybe_unused]] int32_t argc, char *argv[]) {
+    auto pipe = Kepler::WindowManagerPipe();
+    const auto window = Kepler::Window(320, 240, argv[0], pipe);
+    const auto &lfb = window.getFrameBuffer();
 
     while (true) {
         lfb.fillSquare(10, 10, 100, Util::Graphic::Colors::HHU_BLUE);
-        windowManagerOutputPipe->write(Command::FLUSH);
+        window.flush();
 
         Util::Async::Thread::sleep(Util::Time::Timestamp::ofSeconds(1));
 
         lfb.fillSquare(10, 10, 100, Util::Graphic::Colors::HHU_GREEN);
-        windowManagerOutputPipe->write(Command::FLUSH);
+        window.flush();
 
         Util::Async::Thread::sleep(Util::Time::Timestamp::ofSeconds(1));
     }
