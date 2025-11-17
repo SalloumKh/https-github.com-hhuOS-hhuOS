@@ -43,9 +43,11 @@ public:
 
     [[nodiscard]] Util::Graphic::LinearFrameBuffer& getFrameBuffer() const;
 
-    void flush() const;
+    bool flush() const;
 
 private:
+
+    size_t id = 0;
 
     WindowManagerPipe &pipe;
 
