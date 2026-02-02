@@ -19,10 +19,10 @@
 #include "lib/util/graphic/BufferedLinearFrameBuffer.h"
 #include "lib/tinygl/include/GL/gl.h"
 
-const constexpr uint32_t TARGET_FRAME_RATE = 60;
-const constexpr GLfloat VIEW_ROTATION_X = 20.0;
-const constexpr GLfloat VIEW_ROTATION_Y = 30.0;
-const constexpr GLfloat PI = Util::Math::PI_FLOAT;
+constexpr uint32_t TARGET_FRAME_RATE = 60;
+constexpr GLfloat VIEW_ROTATION_X = 20.0;
+constexpr GLfloat VIEW_ROTATION_Y = 30.0;
+constexpr GLfloat PI = Util::Math::PI_FLOAT;
 
 static Util::Time::Timestamp fpsTimer;
 static uint32_t fpsCounter = 0;
@@ -30,6 +30,21 @@ static uint32_t fps = 0;
 
 static GLfloat rotationAngle = 0;
 static GLuint gear1, gear2, gear3;
+
+static bool running = true;
+
+class EventListener : public Kepler::EventListener {
+
+public:
+
+    EventListener() = default;
+
+    ~EventListener() override = default;
+
+    void onKeyEvent(const Util::Io::KeyEvent&) override {
+        running = false;
+    }
+};
 
 static void gear(GLfloat innerRadius, GLfloat outerRadius, GLfloat width, GLint teeth, GLfloat toothDepth) {
     GLint i;
@@ -164,6 +179,9 @@ void gears(const Kepler::Window &window, const Util::Graphic::BufferedLinearFram
     const auto targetFrameTime = Util::Time::Timestamp::ofMicroseconds(static_cast<uint64_t>(1000000.0 / TARGET_FRAME_RATE));
     Util::Io::File::setAccessMode(Util::Io::STANDARD_INPUT, Util::Io::File::NON_BLOCKING);
 
+    auto eventListener = EventListener();
+    window.registerEventListener(eventListener);
+
     // Initialize GL
     glClearColor(0.0, 0.0, 0.0, 0.0);
     glViewport(0, 0, lfb.getResolutionX(), lfb.getResolutionY());
@@ -224,12 +242,8 @@ void gears(const Kepler::Window &window, const Util::Graphic::BufferedLinearFram
     glEndList();
 
     // Draw scene
-    while (true) {
+    while (running) {
         auto startTime = Util::Time::Timestamp::getSystemTime();
-
-        if (Util::System::in.read() > 0) {
-            break;
-        }
 
         // Draw the gears
         drawGears();

@@ -33,13 +33,28 @@
 #include "lib/util/graphic/BufferedLinearFrameBuffer.h"
 #include "lib/tinygl/include/GL/gl.h"
 
-const constexpr uint32_t TARGET_FRAME_RATE = 60;
+constexpr uint32_t TARGET_FRAME_RATE = 60;
 
 static Util::Time::Timestamp fpsTimer;
 static uint32_t fpsCounter = 0;
 static uint32_t fps = 0;
 
 static GLfloat rotationAngle = 0;
+
+static bool running = true;
+
+class TriangleEventListener : public Kepler::EventListener {
+
+public:
+
+    TriangleEventListener() = default;
+
+    ~TriangleEventListener() override = default;
+
+    void onKeyEvent(const Util::Io::KeyEvent&) override {
+        running = false;
+    }
+};
 
 void drawTriangle() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -65,17 +80,16 @@ void triangle(const Kepler::Window &window, const Util::Graphic::BufferedLinearF
     const auto targetFrameTime = Util::Time::Timestamp::ofMicroseconds(static_cast<uint64_t>(1000000.0 / TARGET_FRAME_RATE));
     Util::Io::File::setAccessMode(Util::Io::STANDARD_INPUT, Util::Io::File::NON_BLOCKING);
 
+    auto eventListener = TriangleEventListener();
+    window.registerEventListener(eventListener);
+
     // Initialize GL
     glClearColor(0.0, 0.0, 0.0, 0.0);
     glViewport(0, 0, lfb.getResolutionX(), lfb.getResolutionY());
 
     // Draw scene
-    while (true) {
+    while (running) {
         auto startTime = Util::Time::Timestamp::getSystemTime();
-
-        if (Util::System::in.read() > 0) {
-            break;
-        }
 
         // Draw the triangle
         drawTriangle();

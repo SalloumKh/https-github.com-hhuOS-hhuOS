@@ -40,7 +40,7 @@
 #include "lib/util/io/key/layout/DeLayout.h"
 #include "lib/tinygl/include/GL/gl.h"
 
-const constexpr uint32_t TARGET_FRAME_RATE = 60;
+constexpr uint32_t TARGET_FRAME_RATE = 60;
 
 static Util::Time::Timestamp frameTime;
 static Util::Time::Timestamp fpsTimer;

@@ -100,6 +100,5 @@ int32_t main(int32_t argc, char *argv[]) {
     ZB_close(glBuffer);
     glClose();
 
-    Util::Graphic::Ansi::cleanupGraphicalApplication();
     return 0;
 }
